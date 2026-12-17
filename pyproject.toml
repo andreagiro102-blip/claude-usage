@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "claude-usage"
+version = "0.1.0"
+description = "Real-time local telemetry dashboard for Claude Code: live context window inspector, exact 5H & 7D rolling token activity, 5m/1h cache TTL billing, tool analytics, and API-equivalent costs."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+authors = [
+    {name = "Andrea Giro"},
+]
+keywords = ["claude", "claude-code", "anthropic", "usage", "dashboard", "tokens", "context-window", "cost", "cli"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Environment :: Web Environment",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Quality Assurance",
+]
+dependencies = []
+
+[project.scripts]
+claude-usage = "claude_usage.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/andreagiro102-blip/claude-usage"
+Repository = "https://github.com/andreagiro102-blip/claude-usage"
+Issues = "https://github.com/andreagiro102-blip/claude-usage/issues"
+
+[tool.setuptools.packages.find]
+include = ["claude_usage*"]
+
+[tool.setuptools.package-data]
+claude_usage = ["fonts/*.woff2", "fonts/OFL.txt"]
