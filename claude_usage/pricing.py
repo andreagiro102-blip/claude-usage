@@ -76,7 +76,7 @@ MODEL_SPECS: dict[str, ModelSpec] = {
     "claude-3-7-sonnet": ModelSpec("claude-3-7-sonnet", "Claude 3.7 Sonnet", "sonnet", 3.00, 0.30, 15.00, 200_000),
     "claude-3-5-sonnet": ModelSpec("claude-3-5-sonnet", "Claude 3.5 Sonnet", "sonnet", 3.00, 0.30, 15.00, 200_000),
     # Haiku family
-    "claude-haiku-5-5": ModelSpec("claude-haiku-5-5", "Claude Haiku 5.5", "haiku", 0.10, 0.01, 0.50, 200_000),
+    "claude-haiku-5-5": ModelSpec("claude-haiku-5-5", "Claude Haiku 5.5", "haiku", 0.10, 0.01, 0.50, 1_000_000),
     "claude-haiku-4-5": ModelSpec("claude-haiku-4-5", "Claude Haiku 4.5", "haiku", 1.00, 0.10, 5.00, 200_000),
     "claude-3-5-haiku": ModelSpec("claude-3-5-haiku", "Claude 3.5 Haiku", "haiku", 0.80, 0.08, 4.00, 200_000),
 }

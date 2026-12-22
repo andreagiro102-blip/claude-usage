@@ -30,7 +30,7 @@ class TestPricing(unittest.TestCase):
         self.assertEqual(normalize_model("claude-sonnet-4-6[1m]"), "claude-sonnet-4-6")
         self.assertEqual(normalize_model("claude-unknown-9-9"), "claude-unknown-9-9")
         self.assertEqual(context_limit_for_model("claude-opus-5-5"), 1_000_000)
-        self.assertEqual(context_limit_for_model("claude-haiku-5-5"), 200_000)
+        self.assertEqual(context_limit_for_model("claude-haiku-5-5"), 1_000_000)
         self.assertEqual(context_limit_for_model("claude-sonnet-4-5[1m]"), 1_000_000)
 
     def test_5m_and_1h_cache_write_ttl_billing(self) -> None:
