@@ -55,6 +55,30 @@ class TestPricing(unittest.TestCase):
         # Uncached: 900k * $4/M ($3.60) + 10k * $20/M ($0.20) = $3.80 -> savings = $1.00
         self.assertAlmostEqual(cb.cache_savings, 1.00, places=6)
 
+    def test_opus_5_6_and_sonnet_5_6_pricing(self) -> None:
+        # (model, $ in, $ cache read, $ cw5m, $ cw1h, $ out) for 1M tokens of each kind
+        for model, pin, pcr, pcw5, pcw1h, pout in (
+            ("claude-opus-5-6", 4.00, 0.20, 5.00, 8.00, 20.00),
+            ("claude-sonnet-5-6", 2.00, 0.10, 2.50, 4.00, 10.00),
+        ):
+            with self.subTest(model=model):
+                cb = calculate_cost(
+                    model,
+                    input_tokens=1_000_000,
+                    cache_read_tokens=1_000_000,
+                    output_tokens=1_000_000,
+                    cache_write_tokens=2_000_000,
+                    cache_write_5m_tokens=1_000_000,
+                    cache_write_1h_tokens=1_000_000,
+                )
+                self.assertTrue(cb.priced)
+                self.assertAlmostEqual(cb.input_cost, pin, places=6)
+                self.assertAlmostEqual(cb.cache_read_cost, pcr, places=6)
+                self.assertAlmostEqual(cb.cache_write_5m_cost, pcw5, places=6)
+                self.assertAlmostEqual(cb.cache_write_1h_cost, pcw1h, places=6)
+                self.assertAlmostEqual(cb.output_cost, pout, places=6)
+                self.assertEqual(context_limit_for_model(model), 1_000_000)
+
     def test_long_context_tier_haiku_5_5(self) -> None:
         # Under 100k -> $0.10 in / $0.50 out
         cb_short = calculate_cost("claude-haiku-5-5", 50_000, 0, 10_000)

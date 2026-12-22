@@ -53,6 +53,7 @@ class ModelSpec:
 # Reference API list rates (USD / 1M tokens) and context window limits.
 MODEL_SPECS: dict[str, ModelSpec] = {
     # Opus family
+    "claude-opus-5-6": ModelSpec("claude-opus-5-6", "Claude Opus 5.6", "opus", 4.00, 0.20, 20.00, 1_000_000),
     "claude-opus-5-5": ModelSpec("claude-opus-5-5", "Claude Opus 5.5", "opus", 4.00, 0.20, 20.00, 1_000_000),
     "claude-opus-5": ModelSpec("claude-opus-5", "Claude Opus 5", "opus", 5.00, 0.50, 25.00, 1_000_000),
     "claude-opus-4-8": ModelSpec("claude-opus-4-8", "Claude Opus 4.8", "opus", 5.00, 0.50, 25.00, 1_000_000),
@@ -66,6 +67,7 @@ MODEL_SPECS: dict[str, ModelSpec] = {
     "claude-fable-5-1": ModelSpec("claude-fable-5-1", "Claude Fable 5.1", "fable", 10.00, 0.25, 50.00, 1_000_000),
     "claude-fable-5": ModelSpec("claude-fable-5", "Claude Fable 5", "fable", 10.00, 1.00, 50.00, 1_000_000),
     # Sonnet family
+    "claude-sonnet-5-6": ModelSpec("claude-sonnet-5-6", "Claude Sonnet 5.6", "sonnet", 2.00, 0.10, 10.00, 1_000_000),
     "claude-sonnet-5-5": ModelSpec("claude-sonnet-5-5", "Claude Sonnet 5.5", "sonnet", 2.00, 0.10, 10.00, 1_000_000),
     "claude-sonnet-5": ModelSpec("claude-sonnet-5", "Claude Sonnet 5", "sonnet", 2.00, 0.20, 10.00, 1_000_000),
     "claude-sonnet-4-6": ModelSpec("claude-sonnet-4-6", "Claude Sonnet 4.6", "sonnet", 3.00, 0.30, 15.00, 1_000_000),
