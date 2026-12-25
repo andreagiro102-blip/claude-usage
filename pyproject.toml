@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "claude-usage"
 version = "0.1.0"
-description = "Real-time local telemetry dashboard for Claude Code: live context window inspector, exact 5H & 7D rolling token activity, 5m/1h cache TTL billing, tool analytics, and API-equivalent costs."
+description = "A local web dashboard for Claude Code: how full the context window is, recent token use, and what it would cost at API prices."
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"

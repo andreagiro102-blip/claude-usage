@@ -500,12 +500,12 @@ def compute_dashboard_data(
         if len(ctx_steps) > 180:
             stride = max(1, len(ctx_steps) // 160)
             sampled = [
-                s
+                (i, s)
                 for i, s in enumerate(ctx_steps)
                 if i == 0 or i == len(ctx_steps) - 1 or s.is_checkpoint or i % stride == 0
             ]
         else:
-            sampled = ctx_steps
+            sampled = list(enumerate(ctx_steps))
 
         series = [
             {
@@ -524,7 +524,7 @@ def compute_dashboard_data(
                 "compact_post": s.compact_post_tokens,
                 "pct": round(min(100.0, (s.context_tokens / ctx_limit * 100.0) if ctx_limit > 0 else 0.0), 2),
             }
-            for idx_s, s in enumerate(sampled)
+            for idx_s, s in sampled
         ]
 
         last_ts = sess.last_activity or last_st.timestamp

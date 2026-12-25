@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import tempfile
 import threading
 import unittest
@@ -12,6 +13,7 @@ from pathlib import Path
 
 from claude_usage.cli import main as cli_main
 from claude_usage.config import DashboardConfig
+from claude_usage.dashboard import render_dashboard_html
 from claude_usage.metrics import compute_dashboard_data
 from claude_usage.pricing import (
     calculate_cost,
@@ -349,6 +351,51 @@ class TestScannerAndMetrics(unittest.TestCase):
             finally:
                 srv.shutdown()
                 srv.server_close()
+
+
+class TestDashboardPage(unittest.TestCase):
+    def test_long_session_keeps_real_step_numbers(self) -> None:
+        """The chart samples long sessions, but its step labels must not be renumbered."""
+        now = datetime(2026, 12, 17, 18, 0, 0, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp) / "projects" / "long"
+            proj.mkdir(parents=True)
+            lines = [
+                json.dumps(
+                    {
+                        "type": "assistant",
+                        "uuid": f"u{i}",
+                        "sessionId": "long",
+                        "cwd": "/Users/dev/long",
+                        "timestamp": (now - timedelta(seconds=1000 - i)).isoformat(),
+                        "message": {
+                            "id": f"m{i}",
+                            "model": "claude-opus-5-5",
+                            "role": "assistant",
+                            "content": [],
+                            "usage": {"input_tokens": 1_000 + i, "output_tokens": 1},
+                        },
+                    }
+                )
+                for i in range(900)
+            ]
+            (proj / "long.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+            data = compute_dashboard_data(ClaudeScanner(Path(tmp)).scan(), DashboardConfig(), now=now)
+
+        series = data["active_context"]["series"]
+        self.assertLess(len(series), 900)
+        self.assertEqual(series[-1]["step"], 900)
+        for point in series:
+            self.assertEqual(point["context_tokens"], 999 + point["step"])
+
+    def test_page_is_self_contained_and_wired(self) -> None:
+        html = render_dashboard_html()
+        self.assertIsNone(re.search(r"""(?:src|href)=["']?https?:|url\(["']?https?:|@import""", html))
+        ids = set(re.findall(r'\bid="([^"]+)"', html))
+        used = set(re.findall(r'\$\("([^"]+)"\)', html))
+        used |= set(re.findall(r'bindSwitch\("([^"]+)"', html))
+        self.assertTrue(used)
+        self.assertEqual(used - ids, set())
 
 
 if __name__ == "__main__":
