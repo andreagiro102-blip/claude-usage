@@ -352,6 +352,11 @@ dialog .save { background: var(--text); color: var(--bg); padding: 7px 14px; bor
       </section>
 
       <section class="block">
+        <h3>Interactive and automated sessions</h3>
+        <table id="startTable"></table>
+      </section>
+
+      <section class="block">
         <h3>Models</h3>
         <table id="modelTable"></table>
       </section>
@@ -396,6 +401,7 @@ dialog .save { background: var(--text); color: var(--bg); padding: 7px 14px; bor
           <div class="switch" id="sessionFilterBar">
             <button data-v="all">All</button>
             <button data-v="live">Live</button>
+            <button data-v="automated">Automated</button>
             <button data-v="compacted">Compacted</button>
           </div>
           <input type="search" id="sessionSearch" placeholder="Search sessions" aria-label="Search sessions">
@@ -776,6 +782,20 @@ dialog .save { background: var(--text); color: var(--bg); padding: 7px 14px; bor
         <td class="opt">${tok(t.tokens)}</td><td>${pct(t.token_share)}</td><td class="opt">${usd(t.cost)}</td><td class="main">${pct(t.cost_share)}</td><td class="opt">${usd(t.effective_per_1m)}</td></tr>`).join("") + `</tbody>`;
   }
 
+  function renderStarts() {
+    const rows = data.session_starts || [];
+    const top = Math.max(1e-9, ...rows.map((r) => r.cost));
+    const names = {
+      interactive: ["Interactive", "terminal, editor or desktop app"],
+      automated: ["Automated", "claude -p, Agent SDK or GitHub Action"],
+      unknown: ["Not recorded", "logs without this field"],
+    };
+    $("startTable").innerHTML = `<thead><tr><th>Started as</th><th>Cost</th><th></th><th>Share of cost</th><th class="opt">Tokens</th><th class="opt">Sessions</th><th class="opt">Steps</th></tr></thead><tbody>` +
+      rows.map((r) => `<tr><td>${names[r.kind][0]} <span class="quiet opt">${names[r.kind][1]}</span></td><td class="main">${usd(r.cost)}</td>
+        <td class="bar"><i style="width:${r.cost / top * 100}%"></i></td><td>${pct(r.cost_share)}</td>
+        <td class="opt">${tok(r.total_tokens)}</td><td class="opt">${r.sessions.toLocaleString("en-US")}</td><td class="opt">${r.steps.toLocaleString("en-US")}</td></tr>`).join("") + `</tbody>`;
+  }
+
   function renderModels() {
     const rows = data.models || [];
     const top = Math.max(1e-9, ...rows.map((m) => m.total_cost));
@@ -808,7 +828,7 @@ dialog .save { background: var(--text); color: var(--bg); padding: 7px 14px; bor
   function renderSessions() {
     const shown = shownSession();
     const rows = (data.conversations || []).filter((c) =>
-      (sessionFilter !== "live" || c.is_live) && (sessionFilter !== "compacted" || c.compactions > 0) &&
+      (sessionFilter !== "live" || c.is_live) && (sessionFilter !== "automated" || c.started === "automated") && (sessionFilter !== "compacted" || c.compactions > 0) &&
       (!sessionQuery || [c.title, c.workspace, c.model_label, c.git_branch].some((v) => (v || "").toLowerCase().includes(sessionQuery))));
     const visible = showAllSessions ? rows : rows.slice(0, SESSION_ROWS);
     const focused = document.activeElement?.closest?.("#convTable tr")?.dataset.cid;
@@ -817,7 +837,7 @@ dialog .save { background: var(--text); color: var(--bg); padding: 7px 14px; bor
       visible.map((c) => {
         const lv = level(c.current_pct);
         return `<tr data-cid="${esc(c.id)}" class="${c === shown ? "selected" : ""}">
-          <td><button>${esc(c.title)}</button><small>${esc(c.workspace)}${c.git_branch ? `<span class="opt"> · ${esc(c.git_branch)}</span>` : ""} · ${c.is_live ? "live, " : ""}${ago(c.last_activity)}</small></td>
+          <td><button>${esc(c.title)}</button><small>${esc(c.workspace)}${c.git_branch ? `<span class="opt"> · ${esc(c.git_branch)}</span>` : ""} · ${c.started === "automated" ? "automated · " : ""}${c.is_live ? "live, " : ""}${ago(c.last_activity)}</small></td>
           <td class="opt name">${esc(c.model_label)}</td>
           <td><span class="mini"><i class="${lv}" style="width:${c.current_pct}%"></i></span><span class="num ${lv}">${pct(c.current_pct)}</span></td>
           <td class="opt">${c.compactions}</td><td class="opt">${c.tool_calls.toLocaleString("en-US")}</td><td class="main">${usd(c.cost)}</td></tr>`;
@@ -879,6 +899,7 @@ dialog .save { background: var(--text); color: var(--bg); padding: 7px 14px; bor
     renderTimeline();
     renderWindows();
     renderTypes();
+    renderStarts();
     renderModels();
     renderLists();
     renderContext();

@@ -13,7 +13,7 @@ from .pricing import (
     context_limit_for_model,
     prettify_model_name,
 )
-from .scan import ScanResult, SessionRecord, TokenStep
+from .scan import ScanResult, SessionRecord, TokenStep, start_kind
 
 VALID_RANGES = ("5h", "24h", "7d", "30d", "all")
 
@@ -194,6 +194,7 @@ def compute_dashboard_data(
 
     model_agg: dict[str, dict] = {}
     ws_agg: dict[str, dict] = {}
+    start_agg = {k: {"sessions": set(), "steps": 0, "tokens": 0, "cost": 0.0} for k in ("interactive", "automated", "unknown")}
     tool_counts: dict[str, int] = {}
     hourly_rhythm = [0] * 24
     hourly_cost = [0.0] * 24
@@ -253,6 +254,12 @@ def compute_dashboard_data(
         tot_output_cost += cb.output_cost
         tot_cost += cb.total_cost
         tot_uncached_equiv += cb.uncached_equivalent_cost
+
+        sa = start_agg[start_kind(sess.entrypoint)]
+        sa["sessions"].add(sess.session_id)
+        sa["steps"] += 1
+        sa["tokens"] += step_total_tokens
+        sa["cost"] += cb.total_cost
 
         if st.is_sidechain:
             subagent_steps += 1
@@ -448,6 +455,20 @@ def compute_dashboard_data(
         )
     workspaces_list.sort(key=lambda w: (w["cost"], w["total_tokens"]), reverse=True)
 
+    # Finalize how sessions were started; "unknown" (older logs) only when there is any
+    session_starts = [
+        {
+            "kind": kind,
+            "sessions": len(sa["sessions"]),
+            "steps": sa["steps"],
+            "total_tokens": sa["tokens"],
+            "cost": round(sa["cost"], 4),
+            "cost_share": round((sa["cost"] / tot_cost * 100.0) if tot_cost > 0 else 0.0, 1),
+        }
+        for kind, sa in start_agg.items()
+        if kind != "unknown" or sa["steps"]
+    ]
+
     # Finalize timeline
     timeline = [timeline_buckets[k] for k in sorted(timeline_buckets.keys())]
     for tb in timeline:
@@ -555,6 +576,7 @@ def compute_dashboard_data(
                 "workspace": workspace,
                 "git_branch": branch,
                 "claude_version": sess.claude_version,
+                "started": start_kind(sess.entrypoint),
                 "is_live": is_live,
                 "model": active_model,
                 "model_label": spec.label if spec else prettify_model_name(active_model),
@@ -665,6 +687,7 @@ def compute_dashboard_data(
         ],
         "timeline": timeline,
         "workspaces": workspaces_list,
+        "session_starts": session_starts,
         "conversations": conversations_payload,
     }
 

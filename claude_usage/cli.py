@@ -77,6 +77,13 @@ def print_terminal_status(data: dict) -> None:
     else:
         print("Context Window : No Claude sessions with token telemetry found")
 
+    print("\nSessions Started:")
+    for r in data["session_starts"]:
+        print(
+            f"  {r['kind'].capitalize():<18} {_fmt_tokens(r['total_tokens']):>9} tokens     "
+            f"${r['cost']:>8.2f} ({r['cost_share']:5.1f}%)  [{r['sessions']} sessions]"
+        )
+
     print("\nTokens by Type:")
     for t in data["token_types"]:
         extra = f"  [{t['detail']}]" if t.get("detail") else ""

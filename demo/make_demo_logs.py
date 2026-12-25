@@ -57,6 +57,15 @@ SESSION_TITLES = [
 ]
 
 
+# Run by a script with `claude -p`, in the same projects as the interactive ones
+AUTOMATED_TITLES = [
+    "Nightly dependency audit",
+    "Triage new error reports",
+    "Summarize yesterday's merged changes",
+    "Check docs for broken links",
+]
+
+
 def _weighted_choice(rng: random.Random, items: list[tuple[str, float]]) -> str:
     r = rng.random()
     acc = 0.0
@@ -83,6 +92,7 @@ def _write_session(
     rng: random.Random,
     compactions: int = 0,
     with_subagent: bool = False,
+    entrypoint: str = "cli",
 ) -> datetime:
     proj_dir.mkdir(parents=True, exist_ok=True)
     t_path = proj_dir / f"{session_id}.jsonl"
@@ -110,6 +120,7 @@ def _write_session(
                         "cwd": cwd,
                         "gitBranch": branch,
                         "version": "2.1.332",
+                        "entrypoint": entrypoint,
                         "timestamp": _iso(cur_ts),
                         "origin": {"kind": "human"},
                         "message": {"role": "user", "content": "Synthetic demo prompt"},
@@ -157,6 +168,7 @@ def _write_session(
                         "cwd": cwd,
                         "gitBranch": branch,
                         "version": "2.1.332",
+                        "entrypoint": entrypoint,
                         "isSidechain": False,
                         "timestamp": _iso(cur_ts + timedelta(seconds=chunk_idx * 2)),
                         "message": {
@@ -223,6 +235,7 @@ def _write_session(
                         "sessionId": session_id,
                         "cwd": cwd,
                         "isSidechain": True,
+                        "entrypoint": entrypoint,
                         "timestamp": _iso(sub_ts),
                         "message": {
                             "id": f"msg_sub_{session_id[:6]}_{s_i}",
@@ -247,6 +260,7 @@ def _write_session(
 
 def generate_demo_data(out_dir: Path, seed: int = 42, now: datetime | None = None) -> dict:
     rng = random.Random(seed)
+    auto_rng = random.Random(seed + 1)  # separate, so token counts stay as they were
     ref_now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     projects_dir = out_dir / "projects"
     projects_dir.mkdir(parents=True, exist_ok=True)
@@ -261,6 +275,7 @@ def generate_demo_data(out_dir: Path, seed: int = 42, now: datetime | None = Non
         turns: int,
         compactions: int = 0,
         with_subagent: bool = False,
+        entrypoint: str = "cli",
     ) -> None:
         nonlocal total_sessions
         slug, cwd, branch = PROJECTS[proj_idx]
@@ -277,6 +292,7 @@ def generate_demo_data(out_dir: Path, seed: int = 42, now: datetime | None = Non
             rng,
             compactions=compactions,
             with_subagent=with_subagent,
+            entrypoint=entrypoint,
         )
         total_sessions += 1
 
@@ -313,7 +329,11 @@ def generate_demo_data(out_dir: Path, seed: int = 42, now: datetime | None = Non
             turns = rng.randint(10, 32)
             comps = 1 if turns >= 22 and rng.random() < 0.55 else 0
             title = rng.choice(SESSION_TITLES)
-            add_session(title, pidx, model, start, turns, compactions=comps, with_subagent=rng.random() < 0.18)
+            sub = rng.random() < 0.18
+            automated = auto_rng.random() < 0.4
+            if automated:
+                title = auto_rng.choice(AUTOMATED_TITLES)
+            add_session(title, pidx, model, start, turns, compactions=comps, with_subagent=sub, entrypoint="sdk-cli" if automated else "cli")
 
     (out_dir / "settings.json").write_text(json.dumps({"cleanupPeriodDays": 30}, indent=2), encoding="utf-8")
     return {"output_dir": str(out_dir), "sessions": total_sessions}

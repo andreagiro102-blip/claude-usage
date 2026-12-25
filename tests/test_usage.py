@@ -467,6 +467,37 @@ class TestDashboardPage(unittest.TestCase):
         for point in series:
             self.assertEqual(point["context_tokens"], 999 + point["step"])
 
+    def test_session_starts_split_and_resume(self) -> None:
+        now = datetime(2026, 12, 17, 18, 0, 0, tzinfo=timezone.utc)
+
+        def line(sid: str, mid: str, mins_ago: int, entry: str | None) -> str:
+            rec = {
+                "type": "assistant", "uuid": mid, "sessionId": sid, "cwd": "/Users/dev/same",
+                "timestamp": (now - timedelta(minutes=mins_ago)).isoformat(),
+                "message": {"id": mid, "model": "claude-opus-5-5", "role": "assistant", "content": [],
+                            "usage": {"input_tokens": 1_000, "output_tokens": 100}},
+            }
+            if entry:
+                rec["entrypoint"] = entry
+            return json.dumps(rec) + "\n"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp) / "projects" / "p"
+            proj.mkdir(parents=True)
+            (proj / "typed.jsonl").write_text(line("typed", "a", 50, "cli"), encoding="utf-8")
+            # Began with claude -p and resumed by hand in another file, which sorts first
+            (proj / "run.jsonl").write_text(line("run", "b", 40, "sdk-cli"), encoding="utf-8")
+            (proj / "again.jsonl").write_text(line("run", "c", 30, "cli"), encoding="utf-8")
+            (proj / "old.jsonl").write_text(line("old", "d", 20, None), encoding="utf-8")
+            data = compute_dashboard_data(ClaudeScanner(Path(tmp)).scan(), DashboardConfig(), range_key="5h", now=now)
+
+        starts = {r["kind"]: r for r in data["session_starts"]}
+        self.assertEqual({k: (r["sessions"], r["steps"]) for k, r in starts.items()},
+                         {"interactive": (1, 1), "automated": (1, 2), "unknown": (1, 1)})
+        self.assertAlmostEqual(sum(r["cost"] for r in starts.values()), data["summary"]["total_cost"], places=3)
+        self.assertEqual({c["id"]: c["started"] for c in data["conversations"]},
+                         {"typed": "interactive", "run": "automated", "old": "unknown"})
+
     def test_page_is_self_contained_and_wired(self) -> None:
         html = render_dashboard_html()
         self.assertIsNone(re.search(r"""(?:src|href)=["']?https?:|url\(["']?https?:|@import""", html))

@@ -57,6 +57,19 @@ def _project_name(cwd: str | None, folder: str) -> str:
     return folder or "No project"
 
 
+def start_kind(entrypoint: str) -> str:
+    """How a session was started: "interactive", "automated" or "unknown".
+
+    `claude -p` logs "sdk-cli" and the Agent SDK "sdk-py" or "sdk-ts". The logs
+    do not say whether a timer or a person ran the command.
+    """
+    if not entrypoint:
+        return "unknown"
+    if entrypoint.startswith("sdk-") or entrypoint == "claude-code-github-action":
+        return "automated"
+    return "interactive"
+
+
 def _is_typed_prompt(d: dict) -> bool:
     """True for a prompt actually typed by the user (not tool_result, hook, or meta)."""
     if d.get("type") != "user" or d.get("isMeta") or "toolUseResult" in d:
@@ -130,6 +143,7 @@ class SessionRecord:
     workspace: str = "No project"
     git_branch: str = ""
     claude_version: str = ""
+    entrypoint: str = ""  # as logged when the session began
     started_at: datetime | None = None
     last_activity: datetime | None = None
     prompt_count: int = 0
@@ -190,6 +204,8 @@ class ClaudeScanner:
                     "has_cwd": bool(obj.get("cwd")),
                     "git_branch": "",
                     "version": "",
+                    "entrypoint": "",
+                    "entrypoint_at": None,
                     "custom_title": "",
                     "ai_title": "",
                     "summary": "",
@@ -213,6 +229,11 @@ class ClaudeScanner:
             ver = obj.get("version")
             if isinstance(ver, str) and ver.strip():
                 meta["version"] = ver.strip()
+            # A session can be resumed another way; how it began is what counts.
+            entry = obj.get("entrypoint")
+            if isinstance(entry, str) and entry.strip() and ts is not None:
+                if meta["entrypoint_at"] is None or ts < meta["entrypoint_at"]:
+                    meta["entrypoint"], meta["entrypoint_at"] = entry.strip(), ts
             return meta
 
         try:
@@ -425,6 +446,9 @@ class ClaudeScanner:
                         dst["git_branch"] = m["git_branch"]
                     if m["version"]:
                         dst["version"] = m["version"]
+                    if m["entrypoint_at"] is not None:
+                        if dst["entrypoint_at"] is None or m["entrypoint_at"] < dst["entrypoint_at"]:
+                            dst["entrypoint"], dst["entrypoint_at"] = m["entrypoint"], m["entrypoint_at"]
                     if m["custom_title"]:
                         dst["custom_title"] = m["custom_title"]
                     if m["ai_title"]:
@@ -494,6 +518,7 @@ class ClaudeScanner:
                 workspace=m["workspace"] or "No project",
                 git_branch=m["git_branch"] or "",
                 claude_version=m["version"] or "",
+                entrypoint=m["entrypoint"],
                 started_at=m["started_at"],
                 last_activity=m["last_activity"],
             )
