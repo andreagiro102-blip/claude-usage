@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import re
+import socket
 import tempfile
 import threading
 import unittest
@@ -351,6 +353,76 @@ class TestScannerAndMetrics(unittest.TestCase):
             finally:
                 srv.shutdown()
                 srv.server_close()
+
+
+class TestServerRefusesOtherSites(unittest.TestCase):
+    def _serve(self, host: str = "127.0.0.1", allow_hosts: tuple[str, ...] = ()) -> int:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.cfg_path = root / "cfg.json"
+        state = DashboardState(ClaudeScanner(root), DashboardConfig(), load_custom_prices(None), config_path=self.cfg_path)
+        srv = create_server(host, 0, state, allow_hosts=allow_hosts)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        return srv.server_address[1]
+
+    def _status(self, port: int, host: str, path: str = "/api/data", origin: str | None = None, post: bool = False) -> int:
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+        headers = {"Host": host}
+        if origin is not None:
+            headers["Origin"] = origin
+        try:
+            if post:
+                headers["Content-Type"] = "text/plain"
+                conn.request("POST", "/api/config", body=b'{"context_warn_pct": 99}', headers=headers)
+            else:
+                conn.request("GET", path, headers=headers)
+            resp = conn.getresponse()
+            resp.read()
+            return resp.status
+        finally:
+            conn.close()
+
+    def test_unknown_host_names_are_refused(self) -> None:
+        port = self._serve()
+        for host in (f"evil.example:{port}", "127.0.0.1.evil.example", "localhost.evil.example", "", "user@localhost"):
+            for path in ("/", "/api/data", "/api/config"):
+                with self.subTest(host=host, path=path):
+                    self.assertEqual(self._status(port, host, path), 403)
+        self.assertEqual(self._status(port, "evil.example", post=True), 403)
+        self.assertFalse(self.cfg_path.exists())
+
+    def test_local_names_and_addresses_still_work(self) -> None:
+        port = self._serve()
+        for host in (f"127.0.0.1:{port}", f"localhost:{port}", "LOCALHOST", f"[::1]:{port}", "192.168.1.20:8766"):
+            with self.subTest(host=host):
+                self.assertEqual(self._status(port, host), 200)
+
+    def test_machine_name_works_only_when_open_to_the_network(self) -> None:
+        name = socket.gethostname()
+        self.assertEqual(self._status(self._serve("0.0.0.0"), name), 200)
+        if name.lower() != "localhost":
+            self.assertEqual(self._status(self._serve(), name), 403)
+
+    def test_allow_host(self) -> None:
+        port = self._serve(allow_hosts=("Usage.Home.example",))
+        self.assertEqual(self._status(port, "usage.home.example"), 200)
+        self.assertEqual(self._status(port, "other.home.example"), 403)
+        # A proxy may replace Host with the address it connects to.
+        self.assertEqual(self._status(port, f"127.0.0.1:{port}", origin="https://usage.home.example", post=True), 200)
+
+    def test_other_sites_cannot_change_settings(self) -> None:
+        port = self._serve()
+        own = f"127.0.0.1:{port}"
+        for origin in ("https://evil.example", "http://127.0.0.1:1", "null", ""):
+            with self.subTest(origin=origin):
+                self.assertEqual(self._status(port, own, origin=origin, post=True), 403)
+        self.assertFalse(self.cfg_path.exists())
+        self.assertEqual(self._status(port, own, origin=f"http://{own}", post=True), 200)
+        self.assertEqual(self._status(port, own, post=True), 200)
+        self.assertTrue(self.cfg_path.exists())
 
 
 class TestDashboardPage(unittest.TestCase):

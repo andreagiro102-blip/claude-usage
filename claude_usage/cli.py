@@ -14,7 +14,7 @@ from .dashboard import render_dashboard_html
 from .metrics import VALID_RANGES, compute_dashboard_data
 from .pricing import load_custom_prices
 from .scan import ClaudeScanner, default_claude_dir
-from .server import DashboardState, create_server
+from .server import DashboardState, create_server, host_name
 
 
 def _fmt_tokens(n: int) -> str:
@@ -121,6 +121,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--port", type=int, default=8766, help="Local HTTP server port (default: 8766)")
     p.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
+    p.add_argument(
+        "--allow-host",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="Also answer to this host name, for example behind a proxy (repeatable)",
+    )
     p.add_argument("--no-open", action="store_true", help="Do not automatically open the browser")
     p.add_argument("--status", action="store_true", help="Print a terminal usage summary and exit")
     p.add_argument("--json", action="store_true", help="Print the full usage metrics as JSON and exit")
@@ -138,6 +145,10 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+
+    for name in args.allow_host:
+        if not host_name(name):
+            parser.error(f"--allow-host expects a plain name such as usage.example.com, not {name!r}")
 
     specs = load_custom_prices(args.prices)
     cfg = load_config()
@@ -185,7 +196,7 @@ def main(argv: list[str] | None = None) -> int:
         specs=specs,
         hide_projects=args.hide_projects,
     )
-    server = create_server(args.host, args.port, state, default_range=args.range_key)
+    server = create_server(args.host, args.port, state, default_range=args.range_key, allow_hosts=args.allow_host)
     actual_port = server.server_address[1]
     url = f"http://{args.host}:{actual_port}/"
 

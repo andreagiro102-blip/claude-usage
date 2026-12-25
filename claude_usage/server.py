@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import ipaddress
 import json
+import re
+import socket
 import threading
 import urllib.parse
+from collections.abc import Iterable
 from dataclasses import asdict
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -68,12 +72,42 @@ class DashboardState:
             return asdict(cfg)
 
 
+def host_name(value: str | None) -> str:
+    """Name part of a Host header, lower case and without the port. Empty if malformed."""
+    match = re.fullmatch(r"(?:\[([0-9A-Fa-f:.]+)\]|([^\s:\[\]@/]+))(?::\d+)?", (value or "").strip())
+    if match is None:
+        return ""
+    return (match[1] or match[2]).lower().rstrip(".")
+
+
+def _is_ip(name: str) -> bool:
+    try:
+        ipaddress.ip_address(name)
+        return True
+    except ValueError:
+        return False
+
+
+def _own_names(bind_host: str) -> set[str]:
+    """Names this server answers to, besides IP addresses."""
+    names = {"localhost", bind_host.lower().rstrip(".")}
+    if bind_host != "localhost" and not bind_host.startswith("127."):
+        # Reachable from the network, where people type the computer's name.
+        machine = socket.gethostname().lower()
+        names |= {machine, f"{machine}.local"}
+    names.discard("")
+    return names
+
+
 def create_server(
     host: str,
     port: int,
     state: DashboardState,
     default_range: str = "7d",
+    allow_hosts: Iterable[str] = (),
 ) -> ThreadingHTTPServer:
+    extra_names = {host_name(h) for h in allow_hosts} - {""}
+    names = _own_names(host) | extra_names
     html_bytes = render_dashboard_html(
         initial_data=None,
         default_range=default_range,
@@ -84,11 +118,38 @@ def create_server(
         def log_message(self, format: str, *args) -> None:  # noqa: A002
             return
 
+        def _host_ok(self) -> bool:
+            """Refuse other host names, which is how DNS rebinding reaches a local server.
+
+            A website can point its own domain at 127.0.0.1, and the browser then lets
+            its scripts read our replies. The Host header still carries that domain.
+            IP addresses are safe because they involve no DNS lookup.
+            """
+            name = host_name(self.headers.get("Host"))
+            if name in names or _is_ip(name):
+                return True
+            text = "Claude Usage refused this request because it does not know this host name.\n"
+            if name:
+                text += f"If the name is yours, restart with: claude-usage --allow-host {name}\n"
+            self._send_bytes(HTTPStatus.FORBIDDEN, text.encode("utf-8"), "text/plain; charset=utf-8")
+            return False
+
+        def _origin_ok(self) -> bool:
+            """Browsers name the calling site in Origin. Command-line clients send none."""
+            origin = self.headers.get("Origin")
+            if origin is None:
+                return True
+            netloc = origin.partition("://")[2].lower()
+            return bool(netloc) and (
+                netloc == (self.headers.get("Host") or "").strip().lower() or host_name(netloc) in extra_names
+            )
+
         def _send_bytes(self, status: int, body: bytes, content_type: str) -> None:
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             self.wfile.write(body)
 
@@ -97,6 +158,8 @@ def create_server(
             self._send_bytes(status, raw, "application/json; charset=utf-8")
 
         def do_GET(self) -> None:  # noqa: N802
+            if not self._host_ok():
+                return
             parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
 
@@ -125,14 +188,25 @@ def create_server(
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
 
         def do_POST(self) -> None:  # noqa: N802
+            # Read the body before any refusal: closing with unread data can reset
+            # the connection and lose the reply.
+            try:
+                body_length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                body_length = 0
+            raw = self.rfile.read(max(0, min(body_length, 65_536)))
+
+            if not self._host_ok():
+                return
+            if not self._origin_ok():
+                self._send_json(HTTPStatus.FORBIDDEN, {"error": "Requests from other websites are refused"})
+                return
             parsed = urllib.parse.urlparse(self.path)
             if parsed.path != "/api/config":
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
                 return
 
             try:
-                length = int(self.headers.get("Content-Length", "0"))
-                raw = self.rfile.read(min(length, 65_536))
                 updates = json.loads(raw.decode("utf-8"))
                 if not isinstance(updates, dict):
                     raise ValueError("Expected JSON object")

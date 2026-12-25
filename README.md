@@ -46,8 +46,6 @@ The page follows your system's light or dark setting until you press `T`. Other 
 
 ## Command line
 
-### Dashboard
-
 ```bash
 claude-usage                              # Starts on http://127.0.0.1:8766 and opens browser
 claude-usage --port 9090 --range 24h --no-open
@@ -109,6 +107,7 @@ claude-usage --json --range 30d > claude-usage.json
 | `--range {5h,24h,7d,30d,all}` | Initial time range (default: `7d`) |
 | `--port PORT` | Local HTTP server port (default: `8766`) |
 | `--host HOST` | Bind address (default: `127.0.0.1`) |
+| `--allow-host NAME` | Also answer to this host name, for example behind a proxy (repeatable) |
 | `--no-open` | Start server without opening the browser |
 | `--status` | Print a concise terminal summary and exit |
 | `--json` | Output full metrics JSON to stdout and exit |
@@ -139,10 +138,7 @@ python -m claude_usage --claude-dir ./demo-data
 ## Development
 
 ```bash
-git clone https://github.com/andreagiro102-blip/claude-usage.git
-cd claude-usage
-python -m unittest discover -s tests -t . -v     # unit & integration tests
-python -m claude_usage                           # run live from source
+python -m unittest discover -s tests -t . -v
 ```
 
 ```text
@@ -157,9 +153,13 @@ claude_usage/
   fonts/         Inter (SIL OFL 1.1), embedded in the page
 ```
 
-## Privacy
+## Privacy and security
 
-The server listens on `127.0.0.1` unless you pass `--host`, and the program makes no outbound requests. A snapshot or JSON export contains session titles, project names and git branches, but no prompts or replies. Use `--hide-projects` before sharing one.
+The program makes no outbound requests. Its server listens on `127.0.0.1` unless you pass `--host`. There is no password, so with `--host 0.0.0.0` anyone on your network can open the page.
+
+Websites open in your browser cannot read the dashboard or change its settings. The server answers only to IP addresses, `localhost`, the `--host` name and, when it is open to the network, your computer's name. If you reach it by another name, add that name with `--allow-host`.
+
+A snapshot or JSON export contains session titles, project names and git branches, but no prompts or replies. Use `--hide-projects` before sharing one.
 
 ## License
 
