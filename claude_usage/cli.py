@@ -44,16 +44,15 @@ def print_terminal_status(data: dict) -> None:
     print(f"\nClaude Usage v{__version__}  |  Range: {rk}")
     print("=" * 74)
 
-    if ctx:
-        print(
-            f"Context Window : [{_bar(ctx['current_pct'])}] {ctx['current_pct']:5.1f}%  "
-            f"({_fmt_tokens(ctx['current_context'])} / {_fmt_tokens(ctx['context_limit'])})"
-        )
-        print(
-            f"  Session      : {ctx['title'][:42]}  ({ctx['model_label']}, {ctx['compactions']} compactions)"
-        )
-    else:
-        print("Context Window : No Claude sessions with token telemetry found")
+    print(
+        f"API-Equiv Cost : ${s['total_cost']:.2f}  "
+        f"(Cache saved ${s['cache_savings']:.2f} | {s['cache_hit_rate']:.1f}% cache hit)"
+    )
+    think_str = f" · {_fmt_tokens(s['thinking_tokens'])} thinking" if s.get("thinking_tokens") else ""
+    print(
+        f"Total Tokens   : {_fmt_tokens(s['total_tokens'])}  "
+        f"({s['range_steps']:,} steps · {s['range_sessions']} sessions · {s['range_tool_calls']:,} tools{think_str})"
+    )
 
     print("-" * 74)
     print(
@@ -67,15 +66,16 @@ def print_terminal_status(data: dict) -> None:
     print("Official Quota : Run /usage in Claude Code for Pro/Max % remaining")
 
     print("-" * 74)
-    print(
-        f"API-Equiv Cost : ${s['total_cost']:.2f}  "
-        f"(Cache saved ${s['cache_savings']:.2f} | {s['cache_hit_rate']:.1f}% cache hit)"
-    )
-    think_str = f" · {_fmt_tokens(s['thinking_tokens'])} thinking" if s.get("thinking_tokens") else ""
-    print(
-        f"Total Tokens   : {_fmt_tokens(s['total_tokens'])}  "
-        f"({s['range_steps']:,} steps · {s['range_sessions']} sessions · {s['range_tool_calls']:,} tools{think_str})"
-    )
+    if ctx:
+        print(
+            f"Context Window : [{_bar(ctx['current_pct'])}] {ctx['current_pct']:5.1f}%  "
+            f"({_fmt_tokens(ctx['current_context'])} / {_fmt_tokens(ctx['context_limit'])})"
+        )
+        print(
+            f"  Session      : {ctx['title'][:42]}  ({ctx['model_label']}, {ctx['compactions']} compactions)"
+        )
+    else:
+        print("Context Window : No Claude sessions with token telemetry found")
 
     print("\nTokens by Type:")
     for t in data["token_types"]:
@@ -103,7 +103,7 @@ def print_terminal_status(data: dict) -> None:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="claude-usage",
-        description="Local real-time context window, rolling usage, tool telemetry, and API-equivalent cost dashboard for Claude Code.",
+        description="Local dashboard for Claude Code: what your usage would cost at API prices, where the tokens go, and how full the context window is.",
     )
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     p.add_argument(

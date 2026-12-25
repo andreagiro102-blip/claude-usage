@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "claude-usage"
 version = "0.1.0"
-description = "A local web dashboard for Claude Code: how full the context window is, recent token use, and what it would cost at API prices."
+description = "Local web dashboard for Claude Code: what your usage would cost at API prices, where the tokens go, and how full the context window is."
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"

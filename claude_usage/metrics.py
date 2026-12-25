@@ -354,6 +354,10 @@ def compute_dashboard_data(
         tb["cache_write_tokens"] += st.cache_write_tokens
         tb["output_tokens"] += st.output_tokens
         tb["total_tokens"] += step_total_tokens
+        tb["input_cost"] += cb.input_cost
+        tb["cache_read_cost"] += cb.cache_read_cost
+        tb["cache_write_cost"] += cb.cache_write_cost
+        tb["output_cost"] += cb.output_cost
         tb["cost"] += cb.total_cost
         tb["steps"] += 1
 
@@ -447,7 +451,8 @@ def compute_dashboard_data(
     # Finalize timeline
     timeline = [timeline_buckets[k] for k in sorted(timeline_buckets.keys())]
     for tb in timeline:
-        tb["cost"] = round(tb["cost"], 4)
+        for k in ("input_cost", "cache_read_cost", "cache_write_cost", "output_cost", "cost"):
+            tb[k] = round(tb[k], 4)
 
     # --- 3. Conversations & Context Window Inspector (top 40 most recent with steps) ---
     sess_with_steps = [s for s in scan.sessions.values() if s.steps]
@@ -673,6 +678,10 @@ def _empty_bucket(key: str, label: str) -> dict:
         "cache_write_tokens": 0,
         "output_tokens": 0,
         "total_tokens": 0,
+        "input_cost": 0.0,
+        "cache_read_cost": 0.0,
+        "cache_write_cost": 0.0,
+        "output_cost": 0.0,
         "cost": 0.0,
         "steps": 0,
     }

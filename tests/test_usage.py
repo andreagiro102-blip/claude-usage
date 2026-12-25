@@ -304,6 +304,13 @@ class TestScannerAndMetrics(unittest.TestCase):
             self.assertEqual(fh["steps"], 4)
             self.assertGreater(fh["cost"], 0.0)
 
+            # The cost chart stacks token types, so they must add up to each bucket's cost
+            timeline = data["timeline"]
+            self.assertAlmostEqual(sum(b["cost"] for b in timeline), s["total_cost"], places=3)
+            for b in timeline:
+                parts = sum(b[f"{k}_cost"] for k in ("input", "cache_read", "cache_write", "output"))
+                self.assertAlmostEqual(parts, b["cost"], places=3)
+
             # Tools
             tool_names = {t["name"] for t in data["tools"]}
             self.assertEqual(tool_names, {"Read", "Edit", "Bash", "Grep"})
@@ -468,6 +475,9 @@ class TestDashboardPage(unittest.TestCase):
         used |= set(re.findall(r'bindSwitch\("([^"]+)"', html))
         self.assertTrue(used)
         self.assertEqual(used - ids, set())
+        # Cost opens the page; context and sessions follow
+        order = [html.index(f'id="{i}"') for i in ("costTotal", "typeTable", "context", "convTable")]
+        self.assertEqual(order, sorted(order))
 
 
 if __name__ == "__main__":

@@ -134,14 +134,9 @@ button { background: none; border: 0; cursor: pointer; }
 .actions button, .link { color: var(--text-2); padding: 4px 0; }
 .actions button:hover, .link:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 
-/* Context: the reading the page exists for */
-.now {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 268px;
-  gap: 48px;
-  border-top: 2px solid var(--rule-strong);
-  padding: 22px 0 40px;
-}
+/* Cost comes first, with the rolling windows beside it */
+.spend { display: grid; grid-template-columns: minmax(0, 1fr) 268px; gap: 48px; padding: 24px 0 40px; }
+.context { border-top: 2px solid var(--rule-strong); padding: 22px 0 40px; }
 .session-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px 24px; }
 .session-head > div { min-width: 0; }
 .session-head h2, .session-head p { overflow-wrap: anywhere; }
@@ -153,7 +148,7 @@ select, input {
 }
 #convSelect { width: 250px; flex: none; }
 .reading { display: flex; align-items: flex-end; gap: 24px; margin: 18px 0 14px; }
-.reading .pct { font-size: 104px; font-weight: 600; letter-spacing: -0.055em; line-height: 0.82; margin-left: -0.05em; }
+.reading .pct, .reading .amount { font-size: 104px; font-weight: 600; letter-spacing: -0.055em; line-height: 0.82; margin-left: -0.05em; }
 .reading .left { font-size: 20px; font-weight: 600; line-height: 1.2; }
 .warn { color: var(--warn); }
 .crit { color: var(--crit); }
@@ -180,13 +175,14 @@ select, input {
 .facts b { color: var(--text); font-weight: 600; }
 
 .windows { border-left: 1px solid var(--rule); padding-left: 28px; }
-.windows section + section { margin-top: 30px; }
+.windows section + section { margin-top: 24px; }
 .windows .big { font-size: 30px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.25; }
 .windows .big small { font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--text-2); }
 .windows dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin-top: 6px; }
 .windows dt { color: var(--text-2); }
 .windows dd { text-align: right; }
-.windows > p { margin-top: 30px; font-size: 13px; }
+.windows > p { margin-top: 24px; font-size: 13px; }
+.windows .link { padding: 0; margin-top: 4px; text-decoration: underline; text-underline-offset: 3px; }
 
 /* Switches: plain words, the current one underlined */
 .switch { display: inline-flex; gap: 16px; }
@@ -203,10 +199,6 @@ select, input {
   display: flex; align-items: center; justify-content: space-between; gap: 6px 24px; flex-wrap: wrap;
   padding: 10px 0;
 }
-.spend { display: grid; grid-template-columns: 268px minmax(0, 1fr); gap: 48px; padding: 24px 0 40px; }
-.spend .cost { font-size: 52px; font-weight: 600; letter-spacing: -0.045em; line-height: 1.1; }
-.spend p + p { margin-top: 10px; }
-.spend .chart-head { margin-top: 0; }
 .block { border-top: 1px solid var(--rule); padding: 22px 0 36px; }
 .block > h3 { margin-bottom: 12px; }
 
@@ -214,6 +206,8 @@ select, input {
 .stack { display: flex; height: 18px; background: var(--track); }
 .stack i { height: 100%; }
 .key { display: inline-block; width: 10px; height: 10px; margin-right: 9px; }
+.legend { display: flex; flex-wrap: wrap; gap: 2px 20px; margin-top: 6px; font-size: 13px; color: var(--text-2); }
+.legend .key { margin-right: 7px; }
 .k-cache_read { background: var(--read); }
 .k-cache_write { background: var(--write); }
 .k-input { background: var(--input); }
@@ -269,8 +263,8 @@ dialog .end { display: flex; justify-content: flex-end; gap: 20px; margin-top: 2
 dialog .save { background: var(--text); color: var(--bg); padding: 7px 14px; border-radius: 3px; }
 
 @media (max-width: 1040px) {
-  .now, .spend { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-  .windows { border-left: 0; border-top: 1px solid var(--rule); padding: 20px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; }
+  .spend { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .windows { border-left: 0; border-top: 1px solid var(--rule); padding: 20px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 32px; }
   .windows section + section { margin-top: 0; }
   .windows > p { grid-column: 1 / -1; margin-top: 16px; }
   .cols { grid-template-columns: minmax(0, 1fr); gap: 32px; }
@@ -283,9 +277,10 @@ dialog .save { background: var(--text); color: var(--bg); padding: 7px 14px; bor
   .session-head { flex-direction: column; }
   #convSelect, #sessionSearch { width: 100%; }
   .reading { gap: 14px; }
-  .reading .pct { font-size: 68px; }
+  .spend .reading { flex-direction: column; align-items: flex-start; }
+  .reading .pct, .reading .amount { font-size: 68px; }
   .reading .left { font-size: 16px; }
-  .windows { gap: 0 20px; }
+  .windows { grid-template-columns: 1fr 1fr; gap: 20px; }
   .windows .big { font-size: 25px; }
   .windows dl { font-size: 13px; }
   .mini { display: none; }
@@ -317,38 +312,9 @@ dialog .save { background: var(--text); color: var(--bg); padding: 7px 14px; bor
   </header>
 
   <main>
-    <div class="now" id="now">
-      <section aria-label="Context window">
-        <div class="session-head">
-          <div>
-            <h2 id="ctxTitle">No sessions yet</h2>
-            <p id="ctxMeta"></p>
-          </div>
-          <select id="convSelect" aria-label="Session shown"></select>
-        </div>
-        <div id="ctxBody">
-          <div class="reading">
-            <div class="pct" id="ctxPct"></div>
-            <div><div class="left" id="ctxLeft"></div><p id="ctxUsed"></p></div>
-          </div>
-          <div class="gauge" id="gauge"></div>
-          <div class="chart-head">
-            <h3>Context at each step</h3>
-            <div class="switch" id="ctxScaleBar">
-              <button data-v="auto">Fit to data</button>
-              <button data-v="full">Full window</button>
-            </div>
-          </div>
-          <div class="chart" id="ctxChart"></div>
-          <div class="facts" id="ctxFacts"></div>
-        </div>
-      </section>
-      <aside class="windows" id="windows" aria-label="Rolling usage"></aside>
-    </div>
-
     <div class="scoped">
       <div class="range-bar">
-        <h2>Usage</h2>
+        <h2>Cost</h2>
         <div class="switch" id="rangeBar" aria-label="Time range">
           <button data-v="5h">5 h</button>
           <button data-v="24h">24 h</button>
@@ -358,19 +324,26 @@ dialog .save { background: var(--text); color: var(--bg); padding: 7px 14px; bor
         </div>
       </div>
 
-      <section class="spend">
-        <div id="spend"></div>
-        <div>
+      <div class="spend">
+        <section aria-label="Cost">
+          <div class="reading">
+            <div class="amount" id="costTotal"></div>
+            <div><div class="left" id="costRange"></div><p id="costNote"></p></div>
+          </div>
           <div class="chart-head">
             <h3 id="timelineTitle">Per day</h3>
             <div class="switch" id="timelineModeBar">
-              <button data-v="tokens">Tokens</button>
               <button data-v="cost">Cost</button>
+              <button data-v="tokens">Tokens</button>
             </div>
           </div>
+          <div class="legend"><span><i class="key k-output"></i>Output</span><span><i class="key k-input"></i>Input, not cached</span><span><i class="key k-cache_write"></i>Cache write</span><span><i class="key k-cache_read"></i>Cache read</span></div>
           <div class="chart" id="timelineChart"></div>
-        </div>
-      </section>
+          <div class="facts" id="costFacts"></div>
+          <p class="warn" id="unpriced" hidden></p>
+        </section>
+        <aside class="windows" id="windows" aria-label="Rolling usage and context"></aside>
+      </div>
 
       <section class="block">
         <h3>What the tokens were, and what they cost</h3>
@@ -389,6 +362,32 @@ dialog .save { background: var(--text); color: var(--bg); padding: 7px 14px; bor
         <section class="block"><h3>Time of day</h3><div id="hours"></div></section>
       </div>
     </div>
+
+    <section class="context" id="context" aria-label="Context window">
+      <div class="session-head">
+        <div>
+          <h2 id="ctxTitle">No sessions yet</h2>
+          <p id="ctxMeta"></p>
+        </div>
+        <select id="convSelect" aria-label="Session shown"></select>
+      </div>
+      <div id="ctxBody">
+        <div class="reading">
+          <div class="pct" id="ctxPct"></div>
+          <div><div class="left" id="ctxLeft"></div><p id="ctxUsed"></p></div>
+        </div>
+        <div class="gauge" id="gauge"></div>
+        <div class="chart-head">
+          <h3>Context at each step</h3>
+          <div class="switch" id="ctxScaleBar">
+            <button data-v="auto">Fit to data</button>
+            <button data-v="full">Full window</button>
+          </div>
+        </div>
+        <div class="chart" id="ctxChart"></div>
+        <div class="facts" id="ctxFacts"></div>
+      </div>
+    </section>
 
     <section class="sessions">
       <div class="sessions-head">
@@ -440,7 +439,7 @@ dialog .save { background: var(--text); color: var(--bg); padding: 7px 14px; bor
   let data = null;
   let pinnedId = null;          // null follows whichever session was active last
   let ctxScale = "auto";
-  let timelineMode = "tokens";
+  let timelineMode = "cost";
   let sessionFilter = "all";
   let sessionQuery = "";
   let showAllSessions = false;
@@ -563,6 +562,7 @@ dialog .save { background: var(--text); color: var(--bg); padding: 7px 14px; bor
   function pin(id) {
     pinnedId = id || null;
     renderContext();
+    renderWindows();
     renderSessions();
   }
   $("convSelect").addEventListener("change", (e) => { const id = e.target.value; e.target.blur(); pin(id); });
@@ -687,34 +687,51 @@ dialog .save { background: var(--text); color: var(--bg); padding: 7px 14px; bor
     const f = data.windows.five_hour, w = data.windows.weekly;
     const block = (name, x, rate) => `<section>
       <h3>${name}</h3>
-      <div class="big">${tok(x.tokens_used)} <small>tokens</small></div>
+      <div class="big">${usd(x.cost)}</div>
       <dl>
-        <dt>Cost</dt><dd>${usd(x.cost)}</dd>
+        <dt>Tokens</dt><dd>${tok(x.tokens_used)}</dd>
         <dt>${rate[0]}</dt><dd>${rate[1]}</dd>
         <dt>Sessions</dt><dd>${x.sessions}</dd>
         ${x.steps ? `<dt>Oldest drops out in</dt><dd>${dur(x.oldest_drops_in_seconds)}</dd>` : ""}
       </dl></section>`;
+    const c = shownSession();
+    const focused = document.activeElement?.id === "toContext";
     $("windows").innerHTML =
       block("Last 5 hours", f, ["Tokens a minute", tok(f.burn_tok_per_min)]) +
       block("Last 7 days", w, ["Tokens a day", tok(w.avg_tok_per_day)]) +
+      (c ? `<section>
+        <h3>Context now</h3>
+        <div class="big ${level(c.current_pct)}">${pct(c.current_pct)} <small>${tok(c.headroom_tokens)} left</small></div>
+        <button class="link" id="toContext">See the session</button></section>` : "") +
       `<p>Your plan's remaining quota is not in the logs. Run <code>/usage</code> in Claude Code to see it.</p>`;
+    if (focused) $("toContext")?.focus({ preventScroll: true });
   }
+  const showContext = () => $("context").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  $("windows").addEventListener("click", (e) => { if (e.target.id === "toContext") showContext(); });
 
   // Range totals
   function renderSpend() {
     const s = data.summary;
-    const odd = data.meta.unpriced_models.length ? `<p class="warn">No price known for ${esc(data.meta.unpriced_models.join(", "))}, so its cost is missing here.</p>` : "";
-    $("spend").innerHTML = `
-      <div class="cost">${usd(s.total_cost)}</div>
-      <p>${RANGE_WORDS[data.meta.range]}, at API list prices. Without prompt caching it would be ${usd(s.uncached_equivalent_cost)}.</p>
-      <p>${tok(s.total_tokens)} tokens in ${plural(s.range_steps, "step")} across ${plural(s.range_sessions, "session")}.</p>${odd}`;
+    const fact = (b, rest) => `<span><b>${esc(b)}</b> ${esc(rest)}</span>`;
+    $("costTotal").textContent = usd(s.total_cost);
+    $("costRange").textContent = RANGE_WORDS[data.meta.range];
+    $("costNote").textContent = `at API list prices, ${usd(s.uncached_equivalent_cost)} without prompt caching`;
+    $("costFacts").innerHTML = [
+      fact(usd(s.cache_savings), "saved by caching"),
+      fact(tok(s.total_tokens), "tokens"),
+      fact(s.range_steps.toLocaleString("en-US"), s.range_steps === 1 ? "step" : "steps"),
+      fact(s.range_sessions.toLocaleString("en-US"), s.range_sessions === 1 ? "session" : "sessions"),
+    ].join("");
+    const odd = data.meta.unpriced_models;
+    $("unpriced").hidden = !odd.length;
+    $("unpriced").textContent = `No price known for ${odd.join(", ")}, so its cost is missing here.`;
   }
 
   function renderTimeline() {
     const rows = data.timeline || [], box = $("timelineChart"), cost = timelineMode === "cost";
     $("timelineTitle").textContent = ["5h", "24h"].includes(data.meta.range) ? "Per hour" : "Per day";
     if (!rows.length) { box.innerHTML = `<p>Nothing in this range.</p>`; return; }
-    const W = Math.max(260, box.clientWidth), H = 230, L = 50, R = 0, T = 10, B = 24;
+    const W = Math.max(260, box.clientWidth), H = 290, L = 50, R = 0, T = 10, B = 24;
     const pw = W - L - R, ph = H - T - B, slot = pw / rows.length, bw = Math.max(1, Math.min(54, slot * 0.72));
     const max = niceMax(Math.max(cost ? 0.04 : 1000, ...rows.map((r) => cost ? r.cost : r.total_tokens)), 4);
     const every = Math.ceil(rows.length / Math.max(2, Math.floor(pw / 62)));
@@ -722,7 +739,7 @@ dialog .save { background: var(--text); color: var(--bg); padding: 7px 14px; bor
     rows.forEach((r, i) => {
       const cx = L + slot * (i + 0.5);
       let y = T + ph;
-      const parts = cost ? [[r.cost, "text-2"]] : [[r.cache_read_tokens, "read"], [r.cache_write_tokens, "write"], [r.input_tokens, "input"], [r.output_tokens, "output"]];
+      const parts = ["cache_read", "cache_write", "input", "output"].map((k) => [r[k + (cost ? "_cost" : "_tokens")], k.replace("cache_", "")]);
       parts.forEach(([v, col]) => {
         const h = v / max * ph;
         y -= h;
@@ -813,7 +830,7 @@ dialog .save { background: var(--text); color: var(--bg); padding: 7px 14px; bor
     const row = e.target.closest("tr[data-cid]");
     if (!row) return;
     pin(row.dataset.cid);
-    $("now").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    showContext();
   });
   $("moreBtn").addEventListener("click", () => { showAllSessions = !showAllSessions; renderSessions(); });
   $("sessionSearch").addEventListener("input", (e) => { sessionQuery = e.target.value.trim().toLowerCase(); if (data) renderSessions(); });
@@ -858,13 +875,13 @@ dialog .save { background: var(--text); color: var(--bg); padding: 7px 14px; bor
 
   function renderAll() {
     renderState();
-    renderContext();
-    renderWindows();
     renderSpend();
     renderTimeline();
+    renderWindows();
     renderTypes();
     renderModels();
     renderLists();
+    renderContext();
     renderSessions();
   }
 
@@ -899,7 +916,7 @@ dialog .save { background: var(--text); color: var(--bg); padding: 7px 14px; bor
   addEventListener("resize", () => {
     if (!data) return;
     cancelAnimationFrame(raf);
-    raf = requestAnimationFrame(() => { renderContext(); renderTimeline(); });
+    raf = requestAnimationFrame(() => { renderTimeline(); renderContext(); });
   });
 
   load().then(schedule);
